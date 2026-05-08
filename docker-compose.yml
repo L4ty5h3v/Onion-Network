@@ -1,0 +1,50 @@
+services:
+  relay1:
+    build: .
+    container_name: relay1
+    command: ["python", "-m", "onion.node", "--name", "relay1", "--mode", "relay", "--port", "9001", "--private-key", "keys/relay1_private.b64"]
+    volumes:
+      - .:/app
+    ports:
+      - "9001:9001"
+
+  relay2:
+    build: .
+    container_name: relay2
+    command: ["python", "-m", "onion.node", "--name", "relay2", "--mode", "relay", "--port", "9002", "--private-key", "keys/relay2_private.b64"]
+    volumes:
+      - .:/app
+    ports:
+      - "9002:9002"
+
+  relay3:
+    build: .
+    container_name: relay3
+    command: ["python", "-m", "onion.node", "--name", "relay3", "--mode", "relay", "--port", "9003", "--private-key", "keys/relay3_private.b64"]
+    volumes:
+      - .:/app
+    ports:
+      - "9003:9003"
+
+  server:
+    build: .
+    container_name: server
+    command: ["python", "-m", "onion.node", "--name", "server", "--mode", "server", "--port", "9004", "--private-key", "keys/server_private.b64"]
+    volumes:
+      - .:/app
+    ports:
+      - "9004:9004"
+
+  client:
+    build: .
+    container_name: client
+    command: ["python", "-m", "onion.client", "--route", "route.json", "--message", "test"]
+    volumes:
+      - .:/app
+    depends_on:
+      - relay1
+      - relay2
+      - relay3
+      - server
+    profiles:
+      - tools

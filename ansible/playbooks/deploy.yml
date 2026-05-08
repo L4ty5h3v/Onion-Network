@@ -1,0 +1,184 @@
+---
+- name: Prepare keys and route on controller
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Validate expected inventory groups
+      ansible.builtin.assert:
+        that:
+          - groups['onion_relay1'] | length == 1
+          - groups['onion_relay2'] | length == 1
+          - groups['onion_relay3'] | length == 1
+          - groups['onion_server'] | length == 1
+        fail_msg: >-
+          Inventory must define exactly one host in groups: onion_relay1,
+          onion_relay2, onion_relay3, onion_server.
+
+    - name: Ensure generated directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ onion_generated_dir }}"
+        - "{{ onion_keys_dir_local }}"
+
+    - name: Check whether relay1 private key already exists
+      ansible.builtin.stat:
+        path: "{{ onion_keys_dir_local }}/relay1_private.b64"
+      register: onion_relay1_key_stat
+
+    - name: Generate node keys if missing or regeneration requested
+      ansible.builtin.command:
+        cmd: >-
+          {{ onion_python_local }} {{ onion_project_root }}/generate_keys.py
+          --out-dir {{ onion_keys_dir_local }}
+          --route {{ onion_generated_dir }}/route.base.json
+      when: onion_regenerate_keys | bool or not onion_relay1_key_stat.stat.exists
+      changed_when: true
+
+    - name: Resolve route hosts from inventory
+      ansible.builtin.set_fact:
+        onion_relay1_host: >-
+          {{ hostvars[groups['onion_relay1'][0]].onion_route_host
+          | default(hostvars[groups['onion_relay1'][0]].ansible_host
+          | default(groups['onion_relay1'][0])) }}
+        onion_relay2_host: >-
+          {{ hostvars[groups['onion_relay2'][0]].onion_route_host
+          | default(hostvars[groups['onion_relay2'][0]].ansible_host
+          | default(groups['onion_relay2'][0])) }}
+        onion_relay3_host: >-
+          {{ hostvars[groups['onion_relay3'][0]].onion_route_host
+          | default(hostvars[groups['onion_relay3'][0]].ansible_host
+          | default(groups['onion_relay3'][0])) }}
+        onion_server_host: >-
+          {{ hostvars[groups['onion_server'][0]].onion_route_host
+          | default(hostvars[groups['onion_server'][0]].ansible_host
+          | default(groups['onion_server'][0])) }}
+
+    - name: Render route file for local client
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/route.vm.json.j2"
+        dest: "{{ onion_route_file_local }}"
+        mode: "0644"
+
+- name: Deploy onion network runtime to VMs
+  hosts: all
+  become: true
+  gather_facts: true
+
+  handlers:
+    - name: Restart onion node
+      ansible.builtin.systemd:
+        name: onion-node.service
+        state: restarted
+        daemon_reload: true
+
+  tasks:
+    - name: Install runtime dependencies
+      ansible.builtin.package:
+        name:
+          - python3
+          - python3-pip
+          - python3-venv
+        state: present
+
+    - name: Create service group
+      ansible.builtin.group:
+        name: "{{ onion_service_group }}"
+        system: true
+        state: present
+
+    - name: Create service user
+      ansible.builtin.user:
+        name: "{{ onion_service_user }}"
+        group: "{{ onion_service_group }}"
+        shell: "{{ onion_service_shell }}"
+        home: "{{ onion_deploy_dir }}"
+        system: true
+        create_home: false
+        state: present
+
+    - name: Create deploy directory
+      ansible.builtin.file:
+        path: "{{ onion_deploy_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Copy onion package sources
+      ansible.builtin.copy:
+        src: "{{ onion_project_root }}/onion"
+        dest: "{{ onion_deploy_dir }}/"
+        owner: root
+        group: root
+      notify: Restart onion node
+
+    - name: Copy requirements file
+      ansible.builtin.copy:
+        src: "{{ onion_project_root }}/requirements.txt"
+        dest: "{{ onion_deploy_dir }}/requirements.txt"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart onion node
+
+    - name: Install Python dependencies into virtualenv
+      ansible.builtin.pip:
+        requirements: "{{ onion_deploy_dir }}/requirements.txt"
+        virtualenv: "{{ onion_venv_dir }}"
+        virtualenv_command: "{{ onion_python_remote }} -m venv"
+      notify: Restart onion node
+
+    - name: Create keys directory on node hosts
+      ansible.builtin.file:
+        path: "{{ onion_deploy_dir }}/keys"
+        state: directory
+        owner: "{{ onion_service_user }}"
+        group: "{{ onion_service_group }}"
+        mode: "0700"
+      when: inventory_hostname in groups['onion_nodes']
+
+    - name: Validate node variables
+      ansible.builtin.assert:
+        that:
+          - onion_node_name is defined
+          - onion_node_mode is defined
+          - onion_node_port is defined
+          - onion_private_key_file is defined
+        fail_msg: >-
+          onion_node_name/onion_node_mode/onion_node_port/onion_private_key_file
+          must be set for onion_nodes hosts.
+      when: inventory_hostname in groups['onion_nodes']
+
+    - name: Copy private key to each node
+      ansible.builtin.copy:
+        src: "{{ onion_keys_dir_local }}/{{ onion_private_key_file }}"
+        dest: "{{ onion_deploy_dir }}/keys/{{ onion_private_key_file }}"
+        owner: "{{ onion_service_user }}"
+        group: "{{ onion_service_group }}"
+        mode: "0600"
+      no_log: true
+      when: inventory_hostname in groups['onion_nodes']
+      notify: Restart onion node
+
+    - name: Install systemd service for onion nodes
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/onion-node.service.j2"
+        dest: /etc/systemd/system/onion-node.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart onion node
+      when: inventory_hostname in groups['onion_nodes']
+
+    - name: Ensure onion node service is enabled and running
+      ansible.builtin.systemd:
+        name: onion-node.service
+        enabled: true
+        state: started
+        daemon_reload: true
+      when: inventory_hostname in groups['onion_nodes']

@@ -1,0 +1,18 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Generated local secrets and routes
+keys/
+route.json
+route.local.json
+ansible/generated/
+
+# Local Ansible state
+ansible/.ansible/
+ansible/inventories/production/hosts.ini
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store

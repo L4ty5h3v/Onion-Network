@@ -1,0 +1,28 @@
+{
+  "route": [
+    {
+      "name": "relay1",
+      "host": "{{ onion_relay1_host }}",
+      "port": {{ onion_route_ports.relay1 }},
+      "public_key": "{{ lookup('file', onion_keys_dir_local ~ '/relay1_public.b64') | trim }}"
+    },
+    {
+      "name": "relay2",
+      "host": "{{ onion_relay2_host }}",
+      "port": {{ onion_route_ports.relay2 }},
+      "public_key": "{{ lookup('file', onion_keys_dir_local ~ '/relay2_public.b64') | trim }}"
+    },
+    {
+      "name": "relay3",
+      "host": "{{ onion_relay3_host }}",
+      "port": {{ onion_route_ports.relay3 }},
+      "public_key": "{{ lookup('file', onion_keys_dir_local ~ '/relay3_public.b64') | trim }}"
+    },
+    {
+      "name": "server",
+      "host": "{{ onion_server_host }}",
+      "port": {{ onion_route_ports.server }},
+      "public_key": "{{ lookup('file', onion_keys_dir_local ~ '/server_public.b64') | trim }}"
+    }
+  ]
+}

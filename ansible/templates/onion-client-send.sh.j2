@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+  echo "Usage: onion-client-send \"MESSAGE\" [client_id]" >&2
+  exit 1
+fi
+
+MESSAGE="$1"
+CLIENT_ID="${2:-client-vm}"
+
+cd {{ onion_deploy_dir }}
+exec {{ onion_python_remote }} -m onion.client --route route.vm.json --client-id "${CLIENT_ID}" --message "${MESSAGE}"

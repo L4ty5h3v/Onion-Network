@@ -1,0 +1,20 @@
+# Example inventory for the current VM topology.
+# This layout assumes the client runs from your local machine.
+
+[onion_relay1]
+relay1 ansible_host=10.211.55.6 ansible_user=worker1 ansible_ssh_private_key_file=~/.ssh/id_ed25519 onion_node_name=relay1 onion_node_mode=relay onion_node_port=9001 onion_private_key_file=relay1_private.b64
+
+[onion_relay2]
+relay2 ansible_host=10.211.55.7 ansible_user=worker2 ansible_ssh_private_key_file=~/.ssh/id_ed25519 onion_node_name=relay2 onion_node_mode=relay onion_node_port=9002 onion_private_key_file=relay2_private.b64
+
+[onion_relay3]
+relay3 ansible_host=10.211.55.10 ansible_user=worker3 ansible_ssh_private_key_file=~/.ssh/id_ed25519 onion_node_name=relay3 onion_node_mode=relay onion_node_port=9003 onion_private_key_file=relay3_private.b64
+
+[onion_server]
+server ansible_host=10.211.55.9 ansible_user=master1 ansible_ssh_private_key_file=~/.ssh/id_ed25519 onion_node_name=server onion_node_mode=server onion_node_port=9004 onion_private_key_file=server_private.b64
+
+[onion_nodes:children]
+onion_relay1
+onion_relay2
+onion_relay3
+onion_server

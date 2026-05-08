@@ -1,0 +1,23 @@
+onion_project_root: "{{ playbook_dir }}/../.."
+onion_generated_dir: "{{ playbook_dir }}/../generated"
+onion_keys_dir_local: "{{ onion_generated_dir }}/keys"
+onion_route_file_local: "{{ onion_generated_dir }}/route.vm.json"
+
+onion_deploy_dir: /opt/onion-network
+onion_python_local: python3
+onion_python_remote: /usr/bin/python3
+onion_venv_dir: "{{ onion_deploy_dir }}/.venv"
+onion_venv_python: "{{ onion_venv_dir }}/bin/python"
+onion_service_user: onion
+onion_service_group: onion
+onion_service_shell: /usr/sbin/nologin
+onion_log_level: INFO
+
+# Set true if you want to rotate node keys on every deploy.
+onion_regenerate_keys: false
+
+onion_route_ports:
+  relay1: 9001
+  relay2: 9002
+  relay3: 9003
+  server: 9004
